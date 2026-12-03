@@ -9,8 +9,7 @@
 |   0x0005   | `HAS_HTTP_CALLOUTS_BUFFERED`   | When non-zero, all baseline functions for buffered HTTP callouts are supported.               |
 |   0x0006   | `HAS_HTTP_CALLOUTS_STREAMING`  | When non-zero, all baseline functions for streaming HTTP callouts are supported.              |
 |   0x0007   | `HAS_GRPC`                     | When non-zero, all baseline functions for gRPC are supported.                                 |
-|   0x0008   | `HAS_GRPC_CALLOUTS_BUFFERED`   | When non-zero, all baseline functions for buffered gRPC callouts are supported.               |
-|   0x0009   | `HAS_GRPC_CALLOUTS_STREAMING`  | When non-zero, all baseline functions for streaming gRPC callouts are supported.              |
+|   0x0009   | `HAS_GRPC_CALLOUTS`            | When non-zero, all baseline functions for streaming gRPC callouts are supported.              |
 |   0x000A   | `HAS_TCP_FILTER`               | When non-zero, only baseline functions related to new TCP connections are supported.          |
 |   0x000B   | `HAS_TCP_WITH_PAYLOAD`         | When non-zero, all baseline functions for TCP are supported.                                  |
 |   0x000C   | `HAS_KEY_VALUE_STORES`         | When non-zero, all baseline functions for key-value stores are supported.                     |
