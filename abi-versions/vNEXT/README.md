@@ -1987,11 +1987,11 @@ of the property (`property_id`) of context `context_id`.
 Returned `status` value is:
 - `OK` on success.
 - `UNKNOWN_RESOURCE_ID` for unknown `context_id`.
-- `NOT_FOUND` when there was no property found at the requested `path`.
+- `BAD_ARGUMENT` for unknown `property_id`.
+- `NOT_FOUND` when there was no property value set for `property_id`.
 - `SERIALIZATION_FAILURE` when host failed to serialize property.
-- `INVALID_MEMORY_ACCESS` when `path_data`, `path_size`,
-  `return_value_data` and/or `return_value_size` point to invalid
-  memory address.
+- `INVALID_MEMORY_ACCESS` when `return_value_data` and/or `return_value_size`
+  point to invalid memory address.
 
 This function is gated on [`HAS_PROPERTIES`] host feature.
 
