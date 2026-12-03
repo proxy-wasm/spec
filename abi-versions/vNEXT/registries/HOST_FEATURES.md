@@ -6,8 +6,7 @@
 |   0x0002   | `HAS_LOGGING`                  | When non-zero, all baseline functions for logging are supported.                              |
 |   0x0003   | `HAS_HTTP_HEADERS`             | When non-zero, only baseline functions related to HTTP headers are supported.                 |
 |   0x0004   | `HAS_HTTP_WITH_BODY`           | When non-zero, all baseline functions for HTTP are supported.                                 |
-|   0x0005   | `HAS_HTTP_CALLOUTS_BUFFERED`   | When non-zero, all baseline functions for buffered HTTP callouts are supported.               |
-|   0x0006   | `HAS_HTTP_CALLOUTS_STREAMING`  | When non-zero, all baseline functions for streaming HTTP callouts are supported.              |
+|   0x0006   | `HAS_HTTP_CALLOUTS`            | When non-zero, all baseline functions for streaming HTTP callouts are supported.              |
 |   0x0007   | `HAS_GRPC`                     | When non-zero, all baseline functions for gRPC are supported.                                 |
 |   0x0008   | `HAS_GRPC_CALLOUTS_BUFFERED`   | When non-zero, all baseline functions for buffered gRPC callouts are supported.               |
 |   0x0009   | `HAS_GRPC_CALLOUTS_STREAMING`  | When non-zero, all baseline functions for streaming gRPC callouts are supported.              |

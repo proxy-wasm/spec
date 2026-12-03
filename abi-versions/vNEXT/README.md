@@ -582,8 +582,6 @@ in this section is restricted to specific callbacks:
 - `UPSTREAM_DATA` can be read and modified in
   [`proxy_on_downstream_data`] (or for as long as downstream processing
   is paused from it).
-- `HTTP_CALL_RESPONSE_BODY` can be read in
-  [`proxy_on_http_call_response`].
 - `GRPC_CALL_MESSAGE` can be read in [`proxy_on_grpc_receive`].
 - `PLUGIN_CONFIGURATION` can be read in [`proxy_on_plugin_create`].
 - `FOREIGN_FUNCTION_ARGUMENTS` can be read in
@@ -700,10 +698,6 @@ functions in this section is restricted to specific callbacks:
   [`proxy_on_grpc_receive_initial_metadata`].
 - `GRPC_CALL_TRAILING_METADATA` can be read in
   [`proxy_on_grpc_receive_trailing_metadata`].
-- `HTTP_CALL_RESPONSE_HEADERS` can be read in
-  [`proxy_on_http_call_response`].
-- `HTTP_CALL_RESPONSE_TRAILERS` can be read in
-  [`proxy_on_http_call_response`].
 
 
 ### Functions exposed by the host
@@ -728,9 +722,8 @@ Returned `status` value is:
   invalid memory address.
 
 This function is available if any of the following features is enabled:
-[`HAS_HTTP_HEADERS`], [`HAS_HTTP_WITH_BODY`], [`HAS_HTTP_CALLOUTS_BUFFERED`],
-[`HAS_HTTP_CALLOUTS_STREAMING`], [`HAS_GRPC_CALLOUTS_BUFFERED`]
-or [`HAS_GRPC_CALLOUTS_STREAMING`].
+[`HAS_HTTP_HEADERS`], [`HAS_HTTP_WITH_BODY`], [`HAS_HTTP_CALLOUTS`],
+[`HAS_GRPC_CALLOUTS_BUFFERED`] or [`HAS_GRPC_CALLOUTS_STREAMING`].
 
 
 #### `proxy_get_header_map_pairs`
@@ -757,9 +750,8 @@ Returned `status` value is:
   `return_serialized_pairs_size` point to invalid memory address.
 
 This function is available if any of the following features is enabled:
-[`HAS_HTTP_HEADERS`], [`HAS_HTTP_WITH_BODY`], [`HAS_HTTP_CALLOUTS_BUFFERED`],
-[`HAS_HTTP_CALLOUTS_STREAMING`], [`HAS_GRPC_CALLOUTS_BUFFERED`]
-or [`HAS_GRPC_CALLOUTS_STREAMING`].
+[`HAS_HTTP_HEADERS`], [`HAS_HTTP_WITH_BODY`], [`HAS_HTTP_CALLOUTS`],
+[`HAS_GRPC_CALLOUTS_BUFFERED`] or [`HAS_GRPC_CALLOUTS_STREAMING`].
 
 
 #### `proxy_set_header_map_pairs`
@@ -813,9 +805,8 @@ Returned `status` value is:
   invalid memory address.
 
 This function is available if any of the following features is enabled:
-[`HAS_HTTP_HEADERS`], [`HAS_HTTP_WITH_BODY`], [`HAS_HTTP_CALLOUTS_BUFFERED`],
-[`HAS_HTTP_CALLOUTS_STREAMING`], [`HAS_GRPC_CALLOUTS_BUFFERED`]
-or [`HAS_GRPC_CALLOUTS_STREAMING`].
+[`HAS_HTTP_HEADERS`], [`HAS_HTTP_WITH_BODY`], [`HAS_HTTP_CALLOUTS`],
+[`HAS_GRPC_CALLOUTS_BUFFERED`] or [`HAS_GRPC_CALLOUTS_STREAMING`].
 
 
 #### `proxy_add_header_map_value`
@@ -944,8 +935,8 @@ Returned `status` value is:
   point to invalid memory address.
 
 This function is available if any of the following features is enabled:
-[`HAS_HTTP_CALLOUTS_BUFFERED`], [`HAS_HTTP_CALLOUTS_STREAMING`],
-[`HAS_GRPC_CALLOUTS_BUFFERED`] or [`HAS_GRPC_CALLOUTS_STREAMING`].
+[`HAS_HTTP_CALLOUTS`], [`HAS_GRPC_CALLOUTS_BUFFERED`]
+or [`HAS_GRPC_CALLOUTS_STREAMING`].
 
 
 ## TCP streams
@@ -1108,7 +1099,7 @@ Additionally, instead of forwarding the HTTP request to upstream,
 a HTTP response can be sent using [`proxy_send_local_response`].
 
 Plugin must return one of the following values:
-- `CONTINUE` to forward `HTTP_REQUEST_HEADERS` fields downstream.
+- `CONTINUE` to forward `HTTP_REQUEST_HEADERS` fields upstream.
 - `PAUSE` to pause processing.
 
 This function is available if any of the following features is enabled:
@@ -1174,7 +1165,7 @@ Additionally, as long as HTTP response headers were not sent downstream,
 a HTTP response can be sent using [`proxy_send_local_response`].
 
 Plugin must return one of the following values:
-- `CONTINUE` to forward `HTTP_REQUEST_TRAILERS` fields downstream.
+- `CONTINUE` to forward `HTTP_REQUEST_TRAILERS` fields upstream.
 - `PAUSE` to pause processing.
 
 This function is gated on [`HAS_HTTP_WITH_BODY`] host feature.
@@ -1208,8 +1199,14 @@ or closed using [`proxy_close_stream`] with `stream_type` set to
 Additionally, instead of forwarding the HTTP response from upstream,
 a new HTTP response can be sent using [`proxy_send_local_response`].
 
-Plugin must return one of the following values:
+If `stream_context_id` is a proxied HTTP context, then plugin must return
+one of the following values:
 - `CONTINUE` to forward `HTTP_RESPONSE_HEADERS` fields downstream.
+- `PAUSE` to pause processing.
+
+If `stream_context_id` is a HTTP callout, then plugin must return one of
+the following values:
+- `CONTINUE` to indicate successful processing of HTTP response.
 - `PAUSE` to pause processing.
 
 This function is available if any of the following features is enabled:
@@ -1240,8 +1237,14 @@ Paused HTTP responses can be resumed using [`proxy_continue_stream`]
 or closed using [`proxy_close_stream`] with `stream_type` set to
 `HTTP_RESPONSE`.
 
-Plugin must return one of the following values:
+If `stream_context_id` is a proxied HTTP context, then plugin must return
+one of the following values:
 - `CONTINUE` to forward `HTTP_RESPONSE_BODY` buffer downstream.
+- `PAUSE` to pause processing.
+
+If `stream_context_id` is a HTTP callout, then plugin must return one of
+the following values:
+- `CONTINUE` to indicate successful processing of HTTP response.
 - `PAUSE` to pause processing.
 
 This function is gated on [`HAS_HTTP_WITH_BODY`] host feature.
@@ -1268,8 +1271,14 @@ Paused HTTP requests can be resumed using [`proxy_continue_stream`]
 or closed using [`proxy_close_stream`] with `stream_type` set to
 `HTTP_REQUEST`.
 
-Plugin must return one of the following values:
+If `stream_context_id` is a proxied HTTP context, then plugin must return
+one of the following values:
 - `CONTINUE` to forward `HTTP_RESPONSE_TRAILERS` fields downstream.
+- `PAUSE` to pause processing.
+
+If `stream_context_id` is a HTTP callout, then plugin must return one of
+the following values:
+- `CONTINUE` to indicate successful processing of HTTP response.
 - `PAUSE` to pause processing.
 
 This function is gated on [`HAS_HTTP_WITH_BODY`] host feature.
@@ -1339,7 +1348,8 @@ to upstream (`upstream_name_data`, `upstream_name_size`).
 The response will be associated with `parent_context_id` (either
 `plugin_context_id` or `stream_context_id`) and bound to its lifetime.
 
-[`proxy_on_http_call_response`] will be called with `return_call_id`
+[`proxy_on_response_headers`], [`proxy_on_response_body`],
+and [`proxy_on_response_trailers`] will be called with `return_call_id`
 when the response is received by the host, or after the `timeout`.
 
 Returned `status` value is:
@@ -1352,45 +1362,7 @@ Returned `status` value is:
   `body_size`, `serialized_trailers_data`, `serialized_trailers_size`
   and/or `return_call_id` point to invalid memory address.
 
-This function is gated on [`HAS_HTTP_CALLOUTS_BUFFERED`] host feature.
-
-
-### Callbacks exposed by the Wasm module
-
-#### `proxy_on_http_call_response`
-
-* params:
-  - `i32 (uint32_t) call_id`
-  - `i32 (size_t) status_code`
-  - `i32 (size_t) body_size`
-  - `i32 (size_t) has_trailers`
-* returns:
-  - none
-
-Called when HTTP response for `call_id` sent using
-[`proxy_http_call`] is received.
-
-The `status_code` represents the HTTP status code of the response.
-
-Note that `status_code=0` means the HTTP call failed.
-
-All HTTP response headers can be retrieved using
-[`proxy_get_header_map_pairs`] or individually using
-[`proxy_get_header_map_value`] with `map_id` set to
-`HTTP_CALL_RESPONSE_HEADERS`.
-
-Response body (of `body_size`) can be retrieved using
-[`proxy_get_buffer_bytes`] with `buffer_id` set to
-`HTTP_RESPONSE_BODY`.
-
-All HTTP response trailers can be retrieved using
-[`proxy_get_header_map_pairs`] or individually using
-[`proxy_get_header_map_value`] with `map_id` set to
-`HTTP_CALL_RESPONSE_TRAILERS`.
-
-The presence of trailers is indicated by `has_trailers=1`.
-
-This function is gated on [`HAS_HTTP_CALLOUTS_BUFFERED`] host feature.
+This function is gated on [`HAS_HTTP_CALLOUTS`] host feature.
 
 
 ## gRPC calls
@@ -2322,7 +2294,6 @@ changes to unrelated connections/requests.
 - `HTTP_RESPONSE_BODY` = `1`
 - `DOWNSTREAM_DATA` = `2`
 - `UPSTREAM_DATA` = `3`
-- `HTTP_CALL_RESPONSE_BODY` = `4`
 - `GRPC_CALL_MESSAGE` = `5`
 - `PLUGIN_CONFIGURATION` = `7`
 - `FOREIGN_FUNCTION_ARGUMENTS` = `8`
@@ -2336,8 +2307,6 @@ changes to unrelated connections/requests.
 - `HTTP_RESPONSE_TRAILERS` = `3`
 - `GRPC_CALL_INITIAL_METADATA` = `4`
 - `GRPC_CALL_TRAILING_METADATA` = `5`
-- `HTTP_CALL_RESPONSE_HEADERS` = `6`
-- `HTTP_CALL_RESPONSE_TRAILERS` = `7`
 
 
 #### `proxy_peer_type_t`
@@ -2399,8 +2368,7 @@ changes to unrelated connections/requests.
 [`HAS_LOGGING`]: ./registries/HOST_FEATURES.md
 [`HAS_HTTP_HEADERS`]: ./registries/HOST_FEATURES.md
 [`HAS_HTTP_WITH_BODY`]: ./registries/HOST_FEATURES.md
-[`HAS_HTTP_CALLOUTS_BUFFERED`]: ./registries/HOST_FEATURES.md
-[`HAS_HTTP_CALLOUTS_STREAMING`]: ./registries/HOST_FEATURES.md
+[`HAS_HTTP_CALLOUTS`]: ./registries/HOST_FEATURES.md
 [`HAS_GRPC`]: ./registries/HOST_FEATURES.md
 [`HAS_GRPC_CALLOUTS_BUFFERED`]: ./registries/HOST_FEATURES.md
 [`HAS_GRPC_CALLOUTS_STREAMING`]: ./registries/HOST_FEATURES.md
