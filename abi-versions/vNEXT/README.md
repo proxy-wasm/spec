@@ -584,7 +584,8 @@ in this section is restricted to specific callbacks:
   is paused from it).
 - `HTTP_CALL_RESPONSE_BODY` can be read in
   [`proxy_on_http_call_response`].
-- `GRPC_CALL_MESSAGE` can be read in [`proxy_on_grpc_receive`].
+- `GRPC_REQUEST_MESSAGE` can be read in [`proxy_on_grpc_request_message`].
+- `GRPC_RESPONSE_MESSAGE` can be read in [`proxy_on_grpc_response_message`].
 - `PLUGIN_CONFIGURATION` can be read in [`proxy_on_plugin_create`].
 - `FOREIGN_FUNCTION_ARGUMENTS` can be read in
   [`proxy_on_foreign_function`].
@@ -696,10 +697,14 @@ functions in this section is restricted to specific callbacks:
   (or for as long as response processing is paused from it).
   They can be added in [`proxy_on_response_body`], but only when the
   proxied response doesn't have trailers (`end_of_stream` is `true`).
-- `GRPC_CALL_INITIAL_METADATA` can be read in
-  [`proxy_on_grpc_receive_initial_metadata`].
-- `GRPC_CALL_TRAILING_METADATA` can be read in
-  [`proxy_on_grpc_receive_trailing_metadata`].
+- `GRPC_REQUEST_INITIAL_METADATA` can be read in
+  [`proxy_on_grpc_request_initial_metadata`].
+- `GRPC_REQUEST_TRAILING_METADATA` can be read in
+  [`proxy_on_grpc_request_trailing_metadata`].
+- `GRPC_RESPONSE_INITIAL_METADATA` can be read in
+  [`proxy_on_grpc_response_initial_metadata`].
+- `GRPC_RESPONSE_TRAILING_METADATA` can be read in
+  [`proxy_on_grpc_response_trailing_metadata`].
 - `HTTP_CALL_RESPONSE_HEADERS` can be read in
   [`proxy_on_http_call_response`].
 - `HTTP_CALL_RESPONSE_TRAILERS` can be read in
@@ -1390,6 +1395,232 @@ The presence of trailers is indicated by `has_trailers=1`.
 This function is gated on [`HAS_HTTP_CALLOUTS_BUFFERED`] host feature.
 
 
+## gRPC streams
+
+### Callbacks exposed by the Wasm module
+
+> **Note**
+> The same unique `stream_id` is shared by gRPC request and response.
+
+
+#### `proxy_on_grpc_request_initial_metadata`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+  - `i32 (bool) end_of_stream`
+* returns:
+  - `i32 (`[`proxy_action_t`]`) action`
+
+Called when gRPC request initial metadata is received from downstream.
+
+All initial metadata pairs can be retrieved and/or modified using
+[`proxy_get_header_map_pairs`] and/or [`proxy_set_header_map_pairs`]
+with `map_id` set to `GPRC_REQUEST_INITIAL_METADATA`.
+
+Individual initial metadata value can be retrieved and/or modified using
+[`proxy_get_header_map_value`], [`proxy_set_header_map_value`] and/or
+[`proxy_add_header_map_value`] with `map_id` set to
+`GRPC_REQUEST_INITIAL_METADATA`.
+
+Paused gRPC streams can be resumed using [`proxy_continue_stream`]
+or closed using [`proxy_close_stream`] with `stream_type` set to
+`GRPC_REQUEST`.
+
+Additionally, instead of forwarding the gRPC initial metadata to upstream,
+an immediate gRPC response can be sent using [`proxy_send_grpc_local_response`].
+
+Plugin must return one of the following values:
+- `CONTINUE` to forward `GRPC_REQUEST_INITIAL_METADATA` pairs upstream.
+- `PAUSE` to pause processing.
+
+This function is gated on [`HAS_GRPC`].
+
+
+#### `proxy_on_grpc_request_message`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+  - `i32 (size_t) message_size`
+* returns:
+  - `i32 (`[`proxy_action_t`]`) action`
+
+Called for each gRPC request message received from downstream.
+
+The gRPC message (of `message_size`) can be retrieved and/or modified
+using [`proxy_get_buffer_bytes`] and/or [`proxy_set_buffer_bytes`]
+with `buffer_id` set to `GRPC_REQUEST_MESSAGE`.
+
+Paused gRPC streams can be resumed using [`proxy_continue_stream`]
+or closed using [`proxy_close_stream`] with `stream_type` set to
+`GPRC_REQUEST`.
+
+Additionally, as long as gRPC response was not sent downstream,
+an immediate gRPC response can be sent using [`proxy_send_grpc_local_response`].
+
+Plugin must return one of the following values:
+- `CONTINUE` to forward gRPC message upstream.
+- `PAUSE` to pause processing.
+
+This function is gated on [`HAS_GRPC`].
+
+
+#### `proxy_on_grpc_request_trailing_metadata`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+* returns:
+  - `i32 (`[`proxy_action_t`]`) action`
+
+Called when gRPC request trailing metadata is received from downstream.
+
+All trailing metadata pairs can be retrieved and/or modified using
+[`proxy_get_header_map_pairs`] and/or [`proxy_set_header_map_pairs`]
+with `map_id` set to `GRPC_REQUEST_TRAILING_METADATA`.
+
+Individual trailing metadata value can be retrieved and/or modified using
+[`proxy_get_header_map_value`], [`proxy_set_header_map_value`] and/or
+[`proxy_add_header_map_value`] with `map_id` set to
+`GRPC_REQUEST_TRAILING_METADATA`.
+
+Paused gRPC streams can be resumed using [`proxy_continue_stream`]
+or closed using [`proxy_close_stream`] with `stream_type` set to
+`GRPC_REQUEST`.
+
+Additionally, as long as gRPC response was not sent downstream,
+an immediate gRPC response can be sent using [`proxy_send_grpc_local_response`].
+
+Plugin must return one of the following values:
+- `CONTINUE` to forward `GRPC_REQUEST_TRAILING_METADATA` pairs upstream.
+- `PAUSE` to pause processing.
+
+This function is gated on [`HAS_GRPC`].
+
+
+#### `proxy_on_grpc_response_initial_metadata`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+  - `i32 (size_t) status_code`
+  - `i32 (bool) end_of_stream`
+* returns:
+  - `i32 (`[`proxy_action_t`]`) action`
+
+Called when gRPC response initial metadata is received from upstream.
+
+The `status_code` represents the HTTP status code of the response.
+
+All initial metadata pairs can be retrieved and/or modified using
+[`proxy_get_header_map_pairs`] and/or [`proxy_set_header_map_pairs`]
+with `map_id` set to `GRPC_RESPONSE_INITIAL_METADATA`.
+
+Individual initial metadata value can be retrieved and/or modified using
+[`proxy_get_header_map_value`], [`proxy_set_header_map_value`] and/or
+[`proxy_add_header_map_value`] with `map_id` set to
+`GRPC_REQUEST_INITIAL_METADATA`.
+
+Paused gRPC streams can be resumed using [`proxy_continue_stream`]
+or closed using [`proxy_close_stream`] with `stream_type` set to
+`GRPC_RESPONSE`.
+
+If `stream_id` is a proxied gRPC context, then plugin must return one of
+the following values:
+- `CONTINUE` to forward `GRPC_REQUEST_INITIAL_METADATA` pairs downstream.
+- `PAUSE` to pause processing.
+
+If `stream_id` is a gRPC callout, then plugin must return one of
+the following values:
+- `CONTINUE` to indicate successful processing of gRPC response.
+- `PAUSE` to pause processing.
+
+This function is available if any of the following features is enabled:
+[`HAS_GRPC`] or [`HAS_GRPC_CALLOUTS`].
+
+
+#### `proxy_on_grpc_response_message`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+  - `i32 (size_t) message_size`
+* returns:
+  - `i32 (`[`proxy_action_t`]`) action`
+
+Called when gRPC response message is received from upstream.
+
+The gRPC message (of `message_size`) can be retrieved and/or modified
+using [`proxy_get_buffer_bytes`] and/or [`proxy_set_buffer_bytes`]
+with `buffer_id` set to `GRPC_RESPONSE_MESSAGE`.
+
+Paused gRPC streams can be resumed using [`proxy_continue_stream`]
+or closed using [`proxy_close_stream`] with `stream_type` set to
+`GRPC_RESPONSE`.
+
+If `stream_id` is a proxied gRPC context, then plugin must return one of
+the following values:
+- `CONTINUE` to forward gRPC message downstream.
+- `PAUSE` to pause processing.
+
+If `stream_id` is a gRPC callout, then plugin must return one of
+the following values:
+- `CONTINUE` to indicate successful processing of gRPC response.
+- `PAUSE` to pause processing.
+
+This function is available if any of the following features is enabled:
+[`HAS_GRPC`] or [`HAS_GRPC_CALLOUTS`].
+
+
+#### `proxy_on_grpc_response_trailing_metadata`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+* returns:
+  - `i32 (`[`proxy_action_t`]`) action`
+
+Called when gRPC response trailing metadata is received from upstream.
+
+All trailing metadata pairs can be retrieved and/or modified using
+[`proxy_get_header_map_pairs`] and/or [`proxy_set_header_map_pairs`]
+with `map_id` set to `GRPC_RESPONSE_TRAILING_METADATA`.
+
+Individual trailing metadata value can be retrieved and/or modified using
+[`proxy_get_header_map_value`], [`proxy_set_header_map_value`] and/or
+[`proxy_add_header_map_value`] with `map_id` set to
+`GRPC_RESPONSE_TRAILING_METADATA`.
+
+Paused gRPC streams can be resumed using [`proxy_continue_stream`]
+or closed using [`proxy_close_stream`] with `stream_type` set to
+`GRPC_RESPONSE`.
+
+If `stream_id` is a proxied gRPC context, then plugin must return one of
+the following values:
+- `CONTINUE` to forward `GRPC_REQUEST_TRAILING_METADATA` pairs downstream.
+- `PAUSE` to pause processing.
+
+If `stream_id` is a gRPC callout, then plugin must return one of
+the following values:
+- `CONTINUE` to indicate successful processing of gRPC response.
+- `PAUSE` to pause processing.
+
+This function is available if any of the following features is enabled:
+[`HAS_GRPC`] or [`HAS_GRPC_CALLOUTS`].
+
+
+#### `proxy_on_grpc_close`
+
+* params:
+  - `i32 (uint32_t) stream_id`
+  - `i32 (uint32_t) status_code`
+* returns:
+  - none
+
+Called when gRPC call or stream `stream_id` opened using
+[`proxy_open_grpc_stream`] is received.
+
+gRPC status message can be retrieved using [`proxy_get_status`].
+
+This function is available if any of the following features is enabled:
+[`HAS_GRPC`] or [`HAS_GRPC_CALLOUTS`].
+
+
 ## gRPC calls
 
 ### Functions exposed by the host
@@ -1432,7 +1663,7 @@ with `return_stream_id`.
 The response will be associated with `parent_context_id` (either
 `plugin_context_id` or `stream_context_id`) and bound to its lifetime.
 
-[`proxy_on_grpc_receive`] or [`proxy_on_grpc_close`] will be called
+[`proxy_on_grpc_response_message`] or [`proxy_on_grpc_close`] will be called
 with `return_stream_id` when the response is received by the host,
 or after the `timeout`.
 
@@ -1493,75 +1724,6 @@ Returned `status` value is:
 - `OK` on success.
 - `BAD_ARGUMENT` for invalid `stream_id`.
 - `UNKNOWN_RESOURCE_ID` for unknown `stream_id`.
-
-This function is gated on [`HAS_GRPC_CALLOUTS`] host feature.
-
-
-### Callbacks exposed by the Wasm module
-
-#### `proxy_on_grpc_receive_initial_metadata`
-
-* params:
-  - `i32 (uint32_t) stream_id`
-* returns:
-  - none
-
-Called when initial gRPC metadata for `stream_id` opened using
-[`proxy_open_grpc_stream`] is received.
-
-All metadata pairs can be retrieved using [`proxy_get_header_map_pairs`]
-or individually using [`proxy_get_header_map_value`] with `map_id` set to
-`GRPC_CALL_INITIAL_METADATA`.
-
-This function is gated on [`HAS_GRPC_CALLOUTS`] host feature.
-
-
-#### `proxy_on_grpc_receive`
-
-* params:
-  - `i32 (uint32_t) stream_id`
-  - `i32 (size_t) message_size`
-* returns:
-  - none
-
-Called when the response gRPC message for `stream_id` sent using
-[`proxy_open_grpc_stream`] or [`proxy_send_grpc_message`] is received.
-
-Message (of `message_size`) can be retrieved using
-[`proxy_get_buffer_bytes`] with `buffer_id` set to `GRPC_CALL_MESSAGE`.
-
-This function is gated on [`HAS_GRPC_CALLOUTS`] host feature.
-
-
-#### `proxy_on_grpc_receive_trailing_metadata`
-
-* params:
-  - `i32 (uint32_t) stream_id`
-* returns:
-  - none
-
-Called when trailing gRPC metadata for `stream_id` opened using
-[`proxy_open_grpc_stream`] is received.
-
-All metadata pairs can be retrieved using [`proxy_get_header_map_pairs`]
-or individually using [`proxy_get_header_map_value`] with `map_id` set to
-`GRPC_CALL_TRAILING_METADATA`.
-
-This function is gated on [`HAS_GRPC_CALLOUTS`] host feature.
-
-
-#### `proxy_on_grpc_close`
-
-* params:
-  - `i32 (uint32_t) stream_id`
-  - `i32 (uint32_t) status_code`
-* returns:
-  - none
-
-Called when gRPC call or stream `stream_id` opened using
-[`proxy_open_grpc_stream`] is received.
-
-gRPC status message can be retrieved using [`proxy_get_status`].
 
 This function is gated on [`HAS_GRPC_CALLOUTS`] host feature.
 
@@ -2260,9 +2422,10 @@ changes to unrelated connections/requests.
 - `DOWNSTREAM_DATA` = `2`
 - `UPSTREAM_DATA` = `3`
 - `HTTP_CALL_RESPONSE_BODY` = `4`
-- `GRPC_CALL_MESSAGE` = `5`
+- `GRPC_RESPONSE_MESSAGE` = `5`
 - `PLUGIN_CONFIGURATION` = `7`
 - `FOREIGN_FUNCTION_ARGUMENTS` = `8`
+- `GRPC_REQUEST_MESSAGE` = `9`
 
 
 #### `proxy_map_type_t`
@@ -2271,10 +2434,12 @@ changes to unrelated connections/requests.
 - `HTTP_REQUEST_TRAILERS` = `1`
 - `HTTP_RESPONSE_HEADERS` = `2`
 - `HTTP_RESPONSE_TRAILERS` = `3`
-- `GRPC_CALL_INITIAL_METADATA` = `4`
-- `GRPC_CALL_TRAILING_METADATA` = `5`
+- `GRPC_RESPONSE_INITIAL_METADATA` = `4`
+- `GRPC_RESPONSE_TRAILING_METADATA` = `5`
 - `HTTP_CALL_RESPONSE_HEADERS` = `6`
 - `HTTP_CALL_RESPONSE_TRAILERS` = `7`
+- `GRPC_REQUEST_INITIAL_METADATA` = `8`
+- `GRPC_REQUEST_TRAILING_METADATA` = `9`
 
 
 #### `proxy_peer_type_t`
@@ -2297,6 +2462,8 @@ changes to unrelated connections/requests.
 - `HTTP_RESPONSE` = `1`
 - `DOWNSTREAM` = `2`
 - `UPSTREAM` = `3`
+- `GRPC_REQUEST` = `4`
+- `GRPC_RESPONSE` = `5`
 
 
 #### `proxy_metric_type_t`
@@ -2395,9 +2562,12 @@ changes to unrelated connections/requests.
 [`proxy_send_grpc_message`]: #proxy_send_grpc_message
 [`proxy_close_grpc_stream`]: #proxy_close_grpc_stream
 [`proxy_get_status`]: #proxy_get_status
-[`proxy_on_grpc_receive_initial_metadata`]: #proxy_on_grpc_receive_initial_metadata
-[`proxy_on_grpc_receive`]: #proxy_on_grpc_receive
-[`proxy_on_grpc_receive_trailing_metadata`]: #proxy_on_grpc_receive_trailing_metadata
+[`proxy_on_grpc_request_initial_metadata`]: #proxy_on_grpc_request_initial_metadata
+[`proxy_on_grpc_request_message`]: #proxy_on_grpc_request_message
+[`proxy_on_grpc_request_trailing_metadata`]: #proxy_on_grpc_request_trailing_metadata
+[`proxy_on_grpc_response_initial_metadata`]: #proxy_on_grpc_response_initial_metadata
+[`proxy_on_grpc_response_message`]: #proxy_on_grpc_response_message
+[`proxy_on_grpc_response_trailing_metadata`]: #proxy_on_grpc_response_trailing_metadata
 [`proxy_on_grpc_close`]: #proxy_on_grpc_close
 [`proxy_open_kvstore`]: #proxy_open_kvstore
 [`proxy_set_shared_data`]: #proxy_set_shared_data
